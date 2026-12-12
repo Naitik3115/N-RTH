@@ -35,9 +35,88 @@
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; background: #e7e4dd; }
 </style>
+<!-- ===== NØRTH PRELOADER · gate (runs before first paint) ===== -->
+<script>
+(function () {
+  var h = document.documentElement, on = false;
+  try {
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    var reload = !!(nav && nav.type === 'reload');
+    var seen = sessionStorage.getItem('nl-seen') === '1';
+    var force = /[?&]preloader(=1)?(&|$)/.test(location.search);
+    on = !seen || reload || force;          // first visit, refresh, or ?preloader
+  } catch (e) { on = true; }
+  if (on) {
+    h.classList.add('nl-active');
+    setTimeout(function () { h.classList.remove('nl-active'); }, 15000);   // hard failsafe
+  }
+})();
+</script>
+<style id="nl-style">
+  /* ===== NØRTH PRELOADER · grid crack reveal (all selectors scoped .nl-) ===== */
+  .nl-root {
+    --nl-bg: #0e0e0f; --nl-ink: #efece4; --nl-dim: rgba(239,236,228,.58);
+    --nl-font: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --nl-gutter: clamp(16px, 2.5vw, 40px);
+    display: none; position: fixed; inset: 0; z-index: 2147483000; overflow: hidden;
+    background: var(--nl-bg); color: var(--nl-ink); font-family: var(--nl-font);
+    -webkit-font-smoothing: antialiased; touch-action: none; overscroll-behavior: none;
+  }
+  html.nl-active .nl-root { display: block; }
+  .nl-root.is-built { background: transparent; }   /* tiles are the surface — the hero shows through as they leave */
+
+  .nl-grid {
+    position: absolute; left: 0; top: 0; width: 100%;
+    display: grid; grid-template-columns: repeat(var(--nl-cols, 16), 1fr); grid-auto-rows: var(--nl-size, 120px);
+    perspective: 1400px; perspective-origin: 50% 50%;
+  }
+  .nl-tile { position: relative; transform-style: preserve-3d; }
+  .nl-shard {
+    position: absolute; inset: -.6px;                /* slight overlap closes sub-pixel seams between tiles */
+    background: linear-gradient(145deg, rgba(255,255,255,.04), rgba(255,255,255,0) 58%), var(--nl-tone, #111113);
+    box-shadow: inset 0 0 0 .5px rgba(239,236,228,.075);
+    transform-origin: 50% 50%;
+  }
+  /* this tile's slice of the shared crack network (identical to the animated overlay) */
+  .nl-shard::after {
+    content: ""; position: absolute; inset: .6px; opacity: 0;
+    background-image: var(--nl-crack); background-repeat: no-repeat;
+    background-size: var(--nl-vw) var(--nl-vh); background-position: var(--nl-bx) var(--nl-by);
+  }
+  .nl-root.is-cracked .nl-shard::after { opacity: 1; }
+  .nl-root.is-flying .nl-shard { will-change: transform, opacity; }
+
+  .nl-cracks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  .nl-flash  { position: absolute; left: 50%; top: 50%; width: 70vmax; height: 70vmax; margin: -35vmax 0 0 -35vmax; border-radius: 50%;
+               background: radial-gradient(closest-side, rgba(239,236,228,.55), rgba(239,236,228,0)); opacity: 0; pointer-events: none; }
+
+  .nl-brand { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  .nl-mark  { display: flex; font-weight: 800; text-transform: uppercase; letter-spacing: -.045em; line-height: .9;
+              font-size: clamp(64px, 13vw, 240px); color: var(--nl-ink); will-change: transform, opacity; }
+  .nl-l     { display: inline-block; overflow: hidden; padding: .05em 0; }
+  .nl-c     { display: block; opacity: 0; }
+
+  .nl-meta  { position: absolute; left: var(--nl-gutter); right: var(--nl-gutter); bottom: clamp(14px, 2.2vw, 32px);
+              display: flex; justify-content: space-between; align-items: baseline; opacity: 0;
+              font-size: 12px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--nl-dim);
+              font-variant-numeric: tabular-nums; pointer-events: none; }
+
+  @media (prefers-reduced-motion: reduce) { .nl-grid, .nl-cracks, .nl-flash { display: none; } }
+</style>
 </head>
 
 <body>
+<!-- ===== NØRTH PRELOADER · markup (fixed overlay; the real hero already renders underneath) ===== -->
+<div class="nl-root" data-nl-root aria-hidden="true">
+  <div class="nl-grid" data-nl-grid></div>
+  <svg class="nl-cracks" data-nl-cracks xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg>
+  <div class="nl-flash" data-nl-flash></div>
+  <div class="nl-brand">
+    <div class="nl-mark" data-nl-mark><span class="nl-l"><span class="nl-c">N</span></span><span class="nl-l"><span class="nl-c">Ø</span></span><span class="nl-l"><span class="nl-c">R</span></span><span class="nl-l"><span class="nl-c">T</span></span><span class="nl-l"><span class="nl-c">H</span></span></div>
+  </div>
+  <div class="nl-meta" data-nl-meta><span>New Season — 2026</span><span data-nl-count>000</span></div>
+</div>
+
 
 <!-- ======================================================================
      1) HERO  (header + pinned scroll-scrubbed video)
@@ -950,6 +1029,301 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { initAll(); });
   else initAll();
 
+})();
+</script>
+
+<!-- ===== NØRTH PRELOADER · grid crack reveal (GSAP). Self-contained; listens for nothing the hero uses. ===== -->
+<script id="nl-js">
+(() => {
+  'use strict';
+  const html = document.documentElement;
+  const root = document.querySelector('[data-nl-root]');
+  if (!root) return;
+  if (!html.classList.contains('nl-active') || !window.gsap) {       // not needed this visit, or GSAP missing → never block the site
+    html.classList.remove('nl-active'); root.remove(); return;
+  }
+
+  /* ============================ CONFIG ============================ */
+  const CFG = {
+    MIN_SHOW: 1.6,                       // seconds the intro is always visible
+    MAX_WAIT: 8000,                      // ms — reveal anyway if the hero is not ready by then
+    TILE:      { desktop: 120, tablet: 100 },   // target tile size (px); grid snaps to whole columns
+    MOBILE_COLS: 5,
+    MAX_TILES: { desktop: 200, tablet: 130, mobile: 70 },
+    SPLIT:     { desktop: true, tablet: true, mobile: false },   // tiles fracture into 2 shards
+    SPREAD:    { desktop: 0.95, tablet: 0.8, mobile: 0.65 },     // seconds the break travels centre → edge
+    FLY:       { desktop: [0.8, 1.2], tablet: [0.7, 1.05], mobile: [0.55, 0.85] }
+  };
+
+  const $ = (s) => root.querySelector(s);
+  const grid = $('[data-nl-grid]'), svg = $('[data-nl-cracks]'), flash = $('[data-nl-flash]');
+  const mark = $('[data-nl-mark]'), meta = $('[data-nl-meta]'), count = $('[data-nl-count]');
+  const letters = root.querySelectorAll('.nl-c');
+  const video = document.querySelector('[data-nh-video]');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  const listeners = [];
+  const on = (t, e, f, o) => { t.addEventListener(e, f, o); listeners.push(() => t.removeEventListener(e, f, o)); };
+  let started = false, finished = false, forced = false, fontsDone = false, shown = 0;
+  let mode = 'desktop', P = { x: 0, y: 0 }, R = 1, cracks = [], shards = [];
+  let tlIntro = null, tlBreak = null, resizeT = 0, lockOffs = [];
+  const t0 = gsap.ticker.time;
+
+  /* ======================== SCROLL LOCK ========================
+     Events are blocked instead of toggling overflow → no scrollbar change, no layout shift. */
+  const block = (e) => { if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation(); };
+  const keys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Spacebar']);
+  const lockOn = (t, e, f, o) => { t.addEventListener(e, f, o); lockOffs.push(() => t.removeEventListener(e, f, o)); };
+  lockOn(window, 'wheel', block, { passive: false, capture: true });
+  lockOn(window, 'touchmove', block, { passive: false, capture: true });
+  lockOn(window, 'keydown', (e) => { if (keys.has(e.key)) block(e); }, { capture: true });
+  lockOn(window, 'scroll', () => { if (window.scrollY !== 0) window.scrollTo(0, 0); }, { passive: true });
+  if (window.scrollY !== 0) window.scrollTo(0, 0);
+  const unlock = () => { lockOffs.forEach((off) => off()); lockOffs = []; };
+
+  /* ======================== LAYOUT ======================== */
+  const getMode = () => (innerWidth < 768 ? 'mobile' : innerWidth < 1200 ? 'tablet' : 'desktop');
+
+  function layout() {
+    const vw = innerWidth, vh = innerHeight;
+    mode = getMode();
+    grid.textContent = ''; svg.textContent = ''; cracks = []; shards = [];
+    P = { x: vw * 0.5, y: vh * 0.5 };
+    R = Math.hypot(Math.max(P.x, vw - P.x), Math.max(P.y, vh - P.y));
+    root.style.setProperty('--nl-vw', vw + 'px');
+    root.style.setProperty('--nl-vh', vh + 'px');
+    if (reduce) return;
+    root.classList.add('is-built');
+
+    let cols = mode === 'mobile' ? CFG.MOBILE_COLS : Math.max(4, Math.round(vw / CFG.TILE[mode]));
+    let size = vw / cols, rows = Math.ceil(vh / size);
+    while (cols * rows > CFG.MAX_TILES[mode] && cols > 4) { cols--; size = vw / cols; rows = Math.ceil(vh / size); }
+    grid.style.setProperty('--nl-cols', cols);
+    grid.style.setProperty('--nl-size', size + 'px');
+
+    const split = CFG.SPLIT[mode];
+    const frag = document.createDocumentFragment();
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const tile = document.createElement('div');
+        tile.className = 'nl-tile';
+        const g = Math.round(13 + Math.random() * 9);
+        tile.style.setProperty('--nl-tone', `rgb(${g},${g},${g + 1})`);
+        tile.style.setProperty('--nl-bx', (-c * size) + 'px');
+        tile.style.setProperty('--nl-by', (-r * size) + 'px');
+        let polys;
+        if (split) {
+          const a = rnd(25, 75), b = rnd(25, 75);
+          polys = Math.random() < 0.5
+            ? [[[0,0],[a,0],[b,100],[0,100]], [[a - 2,0],[100,0],[100,100],[b - 2,100]]]    // top ↔ bottom fracture (2nd shard overlaps the cut → no seam)
+            : [[[0,0],[100,0],[100,b],[0,a]], [[0,a - 2],[100,b - 2],[100,100],[0,100]]];   // left ↔ right fracture
+        } else polys = [null];
+        polys.forEach((poly) => {
+          const s = document.createElement('div');
+          s.className = 'nl-shard';
+          let fx = 0.5, fy = 0.5;
+          if (poly) {
+            s.style.clipPath = 'polygon(' + poly.map((p) => p[0] + '% ' + p[1] + '%').join(',') + ')';
+            fx = poly.reduce((n, p) => n + p[0], 0) / poly.length / 100;
+            fy = poly.reduce((n, p) => n + p[1], 0) / poly.length / 100;
+          }
+          const cx = (c + fx) * size, cy = (r + fy) * size;
+          let dx = cx - P.x, dy = cy - P.y, len = Math.hypot(dx, dy);
+          if (len < 1) { const a = rnd(0, 6.283); dx = Math.cos(a); dy = Math.sin(a); len = 1; }
+          shards.push({ el: s, d: Math.min(1, len / R), ux: dx / len, uy: dy / len });
+          tile.appendChild(s);
+        });
+        frag.appendChild(tile);
+      }
+    }
+    grid.appendChild(frag);
+    buildCracks(vw, vh);
+  }
+
+  /* ======================== CRACK NETWORK ========================
+     One procedural network (radial cracks + branches + jagged rings) used twice:
+     as an animated SVG overlay (stroke draw-on), then as a per-tile background slice,
+     so cracks run continuously across tile borders and travel with every shard. */
+  function buildCracks(vw, vh) {
+    const small = mode === 'mobile';
+    const nMain = small ? 9 : 15, segMin = small ? 26 : 16, segVar = small ? 58 : 46;
+    const all = [], mains = [];
+    const trace = (x, y, a, len, depth) => {
+      const pts = [[x, y]]; let d = 0, cx = x, cy = y, ca = a;
+      while (d < len) {
+        const sg = segMin + Math.random() * segVar;
+        ca += (Math.random() - 0.5) * (depth ? 0.7 : 0.42);
+        cx += Math.cos(ca) * sg; cy += Math.sin(ca) * sg; d += sg;
+        pts.push([cx, cy]);
+        if (depth < 2 && d > 40 && Math.random() < (depth ? 0.16 : 0.26))
+          trace(cx, cy, ca + (Math.random() < 0.5 ? -1 : 1) * rnd(0.45, 1.1), (len - d) * rnd(0.3, 0.65), depth + 1);
+      }
+      const c = { pts, depth, len: d, start: Math.hypot(x - P.x, y - P.y) };
+      all.push(c); return c;
+    };
+    for (let i = 0; i < nMain; i++) {
+      const a = (i / nMain) * 6.2832 + rnd(-0.5, 0.5) * (6.2832 / nMain);
+      mains.push(trace(P.x, P.y, a, R * rnd(0.6, 1.05), 0));
+    }
+    const at = (c, r) => {            // point of crack c nearest to radius r
+      let best = null, bd = 1e9;
+      c.pts.forEach((p) => { const e = Math.abs(Math.hypot(p[0] - P.x, p[1] - P.y) - r); if (e < bd) { bd = e; best = p; } });
+      return bd < 70 ? best : null;
+    };
+    (small ? [0.16, 0.34, 0.56] : [0.12, 0.24, 0.38, 0.55, 0.75]).forEach((k) => {
+      const r = R * k;
+      for (let i = 0; i < nMain; i++) {
+        if (Math.random() > 0.72) continue;
+        const p1 = at(mains[i], r), p2 = at(mains[(i + 1) % nMain], r);
+        if (!p1 || !p2) continue;
+        const mx = (p1[0] + p2[0]) / 2 + rnd(-14, 14), my = (p1[1] + p2[1]) / 2 + rnd(-14, 14);
+        all.push({ pts: [p1, [mx, my], p2], depth: 2, len: Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), start: r });
+      }
+    });
+
+    const d = (c) => 'M' + c.pts.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
+    const WL = [1.4, 1, 0.7], WS = [3, 2.2, 1.6];
+    const layer = (stroke, widths, tf, dash) =>
+      `<g fill="none" stroke="${stroke}" stroke-linecap="round" stroke-linejoin="round"${tf ? ` transform="${tf}"` : ''}>` +
+      all.map((c) => `<path d="${d(c)}" stroke-width="${widths[c.depth]}"${dash ? ' pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1"' : ''}/>`).join('') + '</g>';
+    const body = (dash) => layer('rgba(0,0,0,.6)', WS, 'translate(1.2 1.2)', dash) + layer('rgba(239,236,228,.55)', WL, '', dash);
+
+    svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+    svg.innerHTML = body(true);
+    const groups = svg.querySelectorAll('g');
+    all.forEach((c, i) => { c.nodes = [groups[0].children[i], groups[1].children[i]]; });
+    cracks = all;
+
+    const uri = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}">${body(false)}</svg>`);
+    root.style.setProperty('--nl-crack', `url("${uri}")`);
+  }
+
+  /* ======================== INTRO ======================== */
+  function intro() {
+    gsap.set(letters, { yPercent: 112, opacity: 1 });
+    tlIntro = gsap.timeline();
+    tlIntro.to(letters, { yPercent: 0, duration: 1, ease: 'power4.out', stagger: 0.07 }, 0.15)
+           .to(meta, { opacity: 1, duration: 0.8, ease: 'power1.out' }, 0.5);
+  }
+
+  /* ======================== READINESS ======================== */
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { fontsDone = true; });
+  const maxT = setTimeout(() => { forced = true; }, CFG.MAX_WAIT);
+  const heroReady = () => reduce || !!(window.ScrollTrigger && ScrollTrigger.getAll().length);   // hero timeline created = hero initialised (reduced motion: hero builds no timeline)
+  const videoProgress = () => {
+    if (!video || !(video.currentSrc || video.src) || video.error) return 1;           // no video / failed → never wait on it
+    if (video.readyState >= 3) return 1;                                               // HAVE_FUTURE_DATA
+    const d = video.duration;
+    if (isFinite(d) && d > 0 && video.buffered.length)
+      return Math.min(0.95, video.buffered.end(video.buffered.length - 1) / Math.min(d, 3));
+    return video.readyState >= 1 ? 0.25 : 0.05;
+  };
+  const pad = (n) => String(Math.round(n)).padStart(3, '0');
+
+  const tick = () => {
+    if (finished || started) return;
+    const vp = videoProgress(), fd = fontsDone ? 1 : 0, hr = heroReady() ? 1 : 0;
+    const ready = (vp >= 1 && fd && hr) || forced;
+    const target = ready ? 100 : Math.min(96, (0.1 * fd + 0.7 * vp + 0.2 * hr) * 100);
+    shown += (target - shown) * Math.min(1, 0.07 * gsap.ticker.deltaRatio());
+    if (ready && shown > 99.2) shown = 100;
+    count.textContent = pad(shown);
+    if (shown >= 100 && gsap.ticker.time - t0 >= CFG.MIN_SHOW) begin();
+  };
+
+  /* ======================== THE BREAK ======================== */
+  function begin() {
+    if (started) return;
+    started = true;
+    gsap.ticker.remove(tick);
+    clearTimeout(maxT);
+    if (tlIntro) tlIntro.progress(1);
+
+    if (reduce) {                                    // simplified reveal: no tiles, no cracks
+      tlBreak = gsap.timeline({ onComplete: finish });
+      tlBreak.to([mark, meta], { opacity: 0, duration: 0.45, ease: 'power1.out' }, 0.2)
+             .to(root, { opacity: 0, duration: 0.6, ease: 'power1.inOut' }, 0.35);
+      tlBreak.add(unlock, 0.6);
+      return;
+    }
+
+    const fly = CFG.FLY[mode], spread = CFG.SPREAD[mode], light = mode === 'mobile';
+    tlBreak = gsap.timeline({ onComplete: finish });
+
+    /* 1 · impact — flash, wordmark shudders and gives way */
+    tlBreak.fromTo(flash, { opacity: 0, scale: 0.35 }, { opacity: 1, scale: 1, duration: 0.22, ease: 'power2.out' }, 0)
+           .to(flash, { opacity: 0, duration: 0.55, ease: 'power2.in' }, 0.22)
+           .to(mark, { x: 2.5, duration: 0.045, repeat: 7, yoyo: true, ease: 'none' }, 0)
+           .to(mark, { opacity: 0, scale: 1.05, duration: 0.5, ease: 'power2.in' }, 0.38)
+           .to(meta, { opacity: 0, duration: 0.35, ease: 'power1.in' }, 0.1);
+
+    /* 2 · cracks spread outward from the impact point (stroke draw-on, nearest first) */
+    let crackEnd = 0;
+    cracks.forEach((c) => {
+      const delay = 0.04 + (c.start / R) * 0.6 + Math.random() * 0.05;
+      const dur = 0.25 + (c.len / R) * 0.5;
+      tlBreak.to(c.nodes, { strokeDashoffset: 0, duration: dur, ease: 'power2.out' }, delay);
+      crackEnd = Math.max(crackEnd, delay + dur);
+    });
+    // hand over: the overlay is replaced by the identical per-tile slices (pixel-seamless)
+    tlBreak.add(() => { root.classList.add('is-cracked'); svg.style.display = 'none'; }, crackEnd);
+
+    /* 3 · tiles loosen, fracture and break away — centre first, staggered with jitter */
+    const bt = crackEnd + 0.04;
+    tlBreak.add(() => root.classList.add('is-flying'), Math.max(0, bt - 0.05));
+    let flyStart = 1e9;
+    shards.forEach((s) => {
+      const t = bt + Math.pow(s.d, 0.9) * spread + Math.random() * 0.22;
+      const dur = rnd(fly[0], fly[1]);
+      const reach = rnd(light ? 60 : 110, light ? 200 : 340);
+      tlBreak.to(s.el, { x: s.ux * 5, y: s.uy * 5, z: rnd(4, 22), rotation: rnd(-1.4, 1.4), duration: 0.26, ease: 'power2.out' }, t);
+      tlBreak.to(s.el, {
+        x: s.ux * reach + rnd(-30, 30),
+        y: s.uy * reach + rnd(light ? 80 : 60, light ? 220 : 260),          // gravity pulls pieces down
+        z: light ? 0 : rnd(-300, 460),
+        rotationX: light ? 0 : rnd(-75, 75),
+        rotationY: light ? 0 : rnd(-75, 75),
+        rotation: rnd(-50, 50),
+        scale: rnd(0.55, 0.95),
+        duration: dur, ease: 'power3.in'
+      }, t + 0.24);
+      tlBreak.to(s.el, { opacity: 0, duration: dur * 0.5, ease: 'power1.in' }, t + 0.24 + dur * 0.5);
+      flyStart = Math.min(flyStart, t + 0.24);
+    });
+
+    /* 4 · hand the page back while the last pieces are still falling */
+    tlBreak.add(() => { root.style.pointerEvents = 'none'; unlock(); }, flyStart + 0.7);
+  }
+
+  /* ======================== CLEAN-UP ======================== */
+  function finish() {
+    if (finished) return;
+    finished = true;
+    try { sessionStorage.setItem('nl-seen', '1'); } catch (e) {}
+    gsap.ticker.remove(tick);
+    clearTimeout(maxT); clearTimeout(resizeT);
+    if (tlIntro) tlIntro.kill();
+    if (tlBreak) tlBreak.kill();
+    unlock();
+    listeners.forEach((off) => off()); listeners.length = 0;
+    html.classList.remove('nl-active');
+    root.remove();                                  // all tiles, SVG and styles' targets leave the DOM
+    const st = document.getElementById('nl-style'); if (st) st.remove();
+    window.dispatchEvent(new CustomEvent('nl:complete'));
+  }
+
+  on(window, 'resize', () => {
+    if (started) return;
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => { if (!started) layout(); }, 200);
+  });
+  on(window, 'pagehide', finish, { once: true });
+
+  layout();
+  intro();
+  gsap.ticker.add(tick);
 })();
 </script>
 

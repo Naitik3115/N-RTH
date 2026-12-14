@@ -103,6 +103,161 @@
 
   @media (prefers-reduced-motion: reduce) { .nl-grid, .nl-cracks, .nl-flash { display: none; } }
 </style>
+<style id="nq-style">
+  /* ============================================================
+     COLLECTION · PRODUCT HOVER + QUICK VIEW — scoped under .nq- (and two additive rules on .nc-item)
+     ============================================================ */
+
+  /* ---------- hover: image tilts / scales slightly, label follows the cursor ---------- */
+  .nc-root.nq-ready .nc-item__link { cursor: pointer; }
+  .nc-root.nq-ready .nc-item img {
+    transform-origin: 50% 62%;
+    transform: rotate(var(--nq-r, 0deg)) scale(var(--nq-s, 1));
+    transition: transform 1s cubic-bezier(.16, 1, .3, 1);
+  }
+  .nc-root.nq-ready .nc-item.nq-hover { position: relative; z-index: 3; }
+  .nc-root.nq-ready .nc-item.nq-lifted img { opacity: 0; transition: none; }   /* image is "in flight" / shown in the quick view */
+
+  .nq-tip {
+    position: fixed; left: 0; top: 0; z-index: 150; pointer-events: none; opacity: 0;
+    min-width: 150px; padding: 8px 12px 9px;
+    background: rgba(238, 236, 230, .94); color: #111;
+    font: 500 11px/1.4 "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    letter-spacing: .03em; text-transform: uppercase; white-space: nowrap;
+    -webkit-font-smoothing: antialiased; will-change: transform, opacity;
+  }
+  .nq-tip span { display: block; }
+  .nq-tip__p { color: rgba(17, 17, 17, .7); }
+
+  /* ---------- quick view overlay ---------- */
+  .nq-root {
+    --nq-bg: #e7e4dd; --nq-panel-bg: #efede8; --nq-ink: #111; --nq-dim: rgba(17, 17, 17, .62); --nq-line: rgba(17, 17, 17, .14);
+    --nq-panel: clamp(380px, 35vw, 640px);
+    --nq-gut: clamp(20px, 2.4vw, 40px);
+    --nq-top: 84px; --nq-bottom: 72px; --nq-side: clamp(24px, 6%, 120px);
+    position: fixed; inset: 0; z-index: 120; display: none; overflow: hidden;
+    color: var(--nq-ink); font-family: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; overscroll-behavior: contain;
+  }
+  .nq-root.is-open { display: block; }
+  .nq-root *, .nq-root *::before, .nq-root *::after { box-sizing: border-box; }
+  .nq-root button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; letter-spacing: inherit; text-transform: inherit; }
+  .nq-root button:focus-visible, .nq-root a:focus-visible { outline: 1px solid var(--nq-ink); outline-offset: 3px; }
+
+  .nq-bg {
+    position: absolute; inset: 0; background: var(--nq-bg);
+    background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.03) 0 1px, transparent 1px 3px);
+  }
+  .nq-scroll { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--nq-panel); }
+
+  /* gallery (left ~65%) */
+  .nq-gallery { position: relative; min-width: 0; height: 100%; }
+  .nq-slides { position: absolute; inset: 0; }
+  .nq-stage  { position: absolute; top: var(--nq-top); bottom: var(--nq-bottom); left: var(--nq-side); right: var(--nq-side); visibility: hidden; pointer-events: none; }
+  .nq-slide  {
+    position: absolute; inset: 0; margin: 0; overflow: hidden;
+    opacity: 0; visibility: hidden; transform: scale(1.025);
+    transition: opacity .8s cubic-bezier(.4, 0, .2, 1), transform 1.4s cubic-bezier(.16, 1, .3, 1), visibility 0s linear .8s;
+  }
+  .nq-slide.is-active { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+  .nq-slide img { position: absolute; display: block; -webkit-user-drag: none; user-select: none; }
+  .nq-slide.is-main img { top: var(--nq-top); bottom: var(--nq-bottom); left: var(--nq-side); right: var(--nq-side); width: calc(100% - 2 * var(--nq-side)); height: calc(100% - var(--nq-top) - var(--nq-bottom)); object-fit: contain; }
+  .nq-slide.is-detail img { inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--fx, 50%) var(--fy, 30%); transform: scale(var(--z, 1.25)); transform-origin: var(--fx, 50%) var(--fy, 30%); }
+
+  .nq-controls {
+    position: absolute; left: var(--nq-gut); right: var(--nq-gut); bottom: clamp(16px, 2.2vw, 30px); z-index: 3;
+    display: flex; align-items: baseline; gap: clamp(16px, 2vw, 28px);
+    font-size: 12px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; font-variant-numeric: tabular-nums;
+  }
+  .nq-controls .nq-count { margin-right: auto; color: var(--nq-dim); }
+  .nq-controls button { padding: 6px 0; transition: opacity .3s; }
+  .nq-controls button:hover { opacity: .55; }
+  .nq-controls button[disabled] { opacity: .28; cursor: default; }
+
+  /* top bar */
+  .nq-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 5; height: 64px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+  .nq-bar > * { pointer-events: auto; }
+  .nq-logo { margin-left: var(--nq-gut); font-weight: 800; font-size: 22px; letter-spacing: -.045em; line-height: 1; color: var(--nq-ink); text-decoration: none; cursor: pointer; }
+  .nq-bar__right {
+    width: var(--nq-panel); height: 100%; padding: 0 var(--nq-gut);
+    display: flex; align-items: center; gap: 24px; justify-content: space-between;
+    background: var(--nq-panel-bg); font-size: 12px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase;
+  }
+  .nq-crumb { display: flex; gap: .55em; min-width: 0; color: var(--nq-ink); }
+  .nq-crumb span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nq-crumb i { font-style: normal; opacity: .5; }
+  .nq-bar__actions { display: flex; gap: clamp(16px, 2vw, 28px); flex: none; }
+
+  /* info panel (right ~35%) */
+  .nq-panel {
+    position: relative; min-width: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain;
+    background-color: var(--nq-panel-bg);
+    background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.022) 0 1px, transparent 1px 3px);
+    scrollbar-width: thin; scrollbar-color: rgba(17,17,17,.25) transparent;
+  }
+  .nq-info { padding: clamp(100px, 15vh, 150px) var(--nq-gut) 64px; }
+  .nq-name  { margin: 0; font-size: clamp(17px, 1.35vw, 22px); font-weight: 500; letter-spacing: .005em; line-height: 1.15; text-transform: uppercase; }
+  .nq-price { margin: 4px 0 0; font-size: clamp(17px, 1.35vw, 22px); font-weight: 400; letter-spacing: .005em; line-height: 1.15; }
+
+  .nq-sizes { margin-top: clamp(36px, 6vh, 64px); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--nq-line); border-bottom: 1px solid var(--nq-line); }
+  .nq-size {
+    height: 50px; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; position: relative;
+    transition: background-color .35s, color .35s;
+  }
+  .nq-size + .nq-size { border-left: 1px solid var(--nq-line); }
+  .nq-size:hover:not([disabled]):not([aria-checked="true"]) { background: rgba(17,17,17,.06); }
+  .nq-size[aria-checked="true"] { background: var(--nq-ink); color: #efede8; }
+  .nq-size[disabled] { color: rgba(17,17,17,.3); cursor: not-allowed; text-decoration: line-through; }
+
+  .nq-add {
+    display: flex; align-items: center; justify-content: center; width: 100%; height: 50px; margin-top: 12px;
+    background: var(--nq-ink) !important; color: #efede8 !important; font-size: 13px; letter-spacing: .06em; text-transform: uppercase;
+    transition: opacity .3s, letter-spacing .5s cubic-bezier(.16,1,.3,1);
+  }
+  .nq-add:hover { opacity: .88; letter-spacing: .09em; }
+
+  .nq-acc { margin-top: clamp(32px, 5vh, 52px); border-top: 1px solid var(--nq-line); }
+  .nq-acc__item { border-bottom: 1px solid var(--nq-line); }
+  .nq-acc__item:last-child { border-bottom: 0; }
+  .nq-acc__h { margin: 0; font-size: inherit; font-weight: 400; }
+  .nq-root .nq-acc__btn { display: grid; grid-template-columns: 44px 1fr; width: 100%; padding: 15px 0; text-align: left; font-size: 13px; font-weight: 400; letter-spacing: .03em; text-transform: uppercase; align-items: baseline; }
+  .nq-acc__no { color: var(--nq-dim); font-variant-numeric: tabular-nums; }
+  .nq-acc__t { transition: opacity .3s; } .nq-acc__btn:hover .nq-acc__t { opacity: .6; }
+  .nq-acc__panel { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .7s cubic-bezier(.16,1,.3,1), opacity .5s ease; }
+  .nq-acc__item.is-open .nq-acc__panel { grid-template-rows: 1fr; opacity: 1; }
+  .nq-acc__inner { min-height: 0; overflow: hidden; padding-left: 44px; }
+  .nq-acc__inner p, .nq-acc__inner li { margin: 0; font-size: 12.5px; line-height: 1.5; letter-spacing: .015em; color: rgba(17,17,17,.82); }
+  .nq-acc__inner ul { list-style: none; margin: 0; padding: 0; }
+  .nq-acc__inner > :last-child { margin-bottom: 18px; }
+
+  /* tablet */
+  @media (max-width: 1024px) and (min-width: 768px) {
+    .nq-root { --nq-panel: clamp(340px, 42vw, 440px); --nq-top: 76px; --nq-bottom: 64px; }
+  }
+
+  /* mobile — full-screen detail: gallery on top (swipe), info below */
+  @media (max-width: 767px) {
+    .nq-root { --nq-top: 64px; --nq-bottom: 52px; --nq-side: 18px; --nq-gut: 18px; }
+    .nq-scroll { display: block; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    .nq-gallery { height: 86vh; height: 86svh; }
+    .nq-slides { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+    .nq-slides::-webkit-scrollbar { display: none; }
+    .nq-slide { position: relative; flex: 0 0 100%; opacity: 1; visibility: visible; transform: none; scroll-snap-align: start; scroll-snap-stop: always; transition: none; }
+    .nq-bar { position: fixed; height: 56px; background: linear-gradient(var(--nq-bg) 55%, rgba(231,228,221,0)); }
+    .nq-bar__right { width: auto; background: none; padding: 0 var(--nq-gut) 0 0; gap: 20px; }
+    .nq-crumb { display: none; }
+    .nq-bar__actions { gap: 22px; } .nq-root .nq-bar__actions button, .nq-bar__actions span { padding: 10px 0; }
+    .nq-controls { bottom: 14px; }
+    .nq-panel { overflow: visible; height: auto; }
+    .nq-info { padding: 28px var(--nq-gut) 56px; }
+    .nq-size { height: 54px; } .nq-add { height: 56px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nc-root.nq-ready .nc-item img { transition: none; transform: none; }
+    .nq-slide, .nq-acc__panel { transition: none; }
+  }
+</style>
 </head>
 
 <body>
@@ -881,6 +1036,540 @@
     mm.revert();
     listeners.forEach((off) => off());
     root.__ncInit = false;
+  }
+  window.addEventListener('pagehide', destroy, { once: true });
+})();
+</script>
+
+
+<!-- ======================================================================
+     COLLECTION QUICK VIEW (opens from a product card; the grid underneath is never re-rendered)
+     ====================================================================== -->
+<div class="nq-tip" data-nq-tip aria-hidden="true"><span class="nq-tip__n" data-nq-tip-name></span><span class="nq-tip__p" data-nq-tip-price></span></div>
+
+<div class="nq-root" data-nq-root data-lenis-prevent role="dialog" aria-modal="true" aria-label="Product details" aria-hidden="true">
+  <div class="nq-bg" data-nq-bg></div>
+
+  <div class="nq-scroll" data-nq-scroll>
+    <section class="nq-gallery" data-nq-gallery aria-label="Product gallery" aria-roledescription="carousel">
+      <div class="nq-stage" data-nq-stage></div>
+      <div class="nq-slides" data-nq-slides></div>
+      <div class="nq-controls" data-nq-controls>
+        <span class="nq-count" data-nq-count aria-live="polite"></span>
+        <button type="button" data-nq-prev aria-label="Previous image">Prev</button>
+        <button type="button" data-nq-next aria-label="Next image">Next</button>
+      </div>
+    </section>
+
+    <aside class="nq-panel" data-nq-panel aria-label="Product information">
+      <div class="nq-info" data-nq-info>
+        <h2 class="nq-name" data-nq-name></h2>
+        <p class="nq-price" data-nq-price></p>
+        <div class="nq-sizes" data-nq-sizes role="radiogroup" aria-label="Size"></div>
+        <button type="button" class="nq-add" data-nq-add>Add to bag</button>
+        <div class="nq-acc" data-nq-acc></div>
+      </div>
+    </aside>
+  </div>
+
+  <header class="nq-bar" data-nq-bar>
+    <a class="nq-logo" href="#" data-nq-logo aria-label="Close and return to the collection">NØRTH</a>
+    <div class="nq-bar__right" data-nq-bar-right>
+      <nav class="nq-crumb" aria-label="Breadcrumb"><span>Collection</span><i>/</i><span data-nq-crumb></span></nav>
+      <div class="nq-bar__actions">
+        <span>Bag (<span data-nq-bag>0</span>)</span>
+        <button type="button" data-nq-close>Close</button>
+      </div>
+    </div>
+  </header>
+</div>
+
+<script id="nq-js">
+/* NØRTH — collection product hover label + quick-view. Reuses the page's GSAP; no new dependencies. */
+(() => {
+  'use strict';
+  /* ===================================================================
+     PRODUCT CATALOG — edit here. Each collection card carries data-product="<slug>"
+     (set in the <li>), so card ↔ product can never drift apart.
+       name, price (USD), sizes (default XS–XL), soldOut: [sizes], description,
+       material / fit / shipping: string or array of lines,
+       gallery: optional [url | {src, mode:'main'|'detail', fx, fy, z}] — when omitted the
+                gallery is the card's own photo + two detail crops (focus points in `focus`).
+     =================================================================== */
+  const DEFAULTS = {
+    sizes: ['XS', 'S', 'M', 'L', 'XL'],
+    focus: [[50, 20, 1.35], [50, 80, 1.35]],
+    shipping: ['Free standard shipping on orders over 250 USD.', 'Dispatched within 2–4 business days.', 'Free returns within 30 days — unworn, with tags attached.']
+  };
+  const CATALOG = {
+    'harbor-windbreaker':      { name: 'Harbor Windbreaker', price: 240, description: 'A lightweight funnel-neck windbreaker with a drawcord hood and an easy, oversized drop shoulder. Made to be layered over everything.', material: ['100% recycled nylon shell', 'Unlined, water-repellent finish'], fit: ['Oversized fit', 'Model is 187 cm and wears size L'] },
+    'black-chore-jacket':      { name: 'Black Chore Jacket', price: 290, description: 'A boxy work jacket cut from heavy black twill, with a chest pocket and tonal hardware. Structured enough to stand on its own.', material: ['100% cotton twill, 12 oz', 'Garment washed for a soft hand'], fit: ['Boxy, relaxed fit', 'Model is 183 cm and wears size M'] },
+    'jacquard-denim-set':      { name: 'Jacquard Denim Set', price: 410, description: 'A cropped jacket and wide trouser in a woven jacquard denim, finished with raw edges and a cord waist.', material: ['78% cotton, 22% recycled polyester', 'Jacquard weave, raw-edge finish'], fit: ['Cropped jacket, wide-leg trouser', 'Sold as a set'] },
+    'ecru-parachute-set':      { name: 'Ecru Parachute Set', price: 360, description: 'An oversized crinkle tee and balloon trouser in a soft ecru cotton blend, with elasticated cuffs and a drawcord waist.', material: ['65% cotton, 35% nylon', 'Crinkle finish'], fit: ['Oversized tee, balloon-leg trouser', 'Model is 180 cm and wears size M'] },
+    'cobalt-poplin-shirt':     { name: 'Cobalt Poplin Shirt', price: 190, description: 'A crisp poplin shirt in a saturated cobalt blue with a relaxed collar and mother-of-pearl buttons. Wear it open.', material: ['100% organic cotton poplin'], fit: ['Relaxed fit', 'Model is 178 cm and wears size S'] },
+    'moto-racing-jacket':      { name: 'Moto Racing Jacket', price: 380, description: 'A vintage-inspired racing jacket with colour-blocked panels, a contrast collar and snap closures.', material: ['Cotton-nylon blend', 'Quilted lining'], fit: ['Regular fit', 'Model is 176 cm and wears size M'] },
+    'colorblock-track-jacket': { name: 'Colorblock Track Jacket', price: 260, description: 'A lightweight track jacket in contrasting panels with a mesh-lined body and a full-length zip.', material: ['100% nylon shell', 'Mesh lining'], fit: ['Relaxed fit', 'Model is 175 cm and wears size M'] },
+    'utility-hooded-jacket':   { name: 'Utility Hooded Jacket', price: 340, description: 'A washed utility jacket with an oversized hood, patch pockets and a warm sand trim. Cut loose over the shoulder.', material: ['100% cotton canvas', 'Garment dyed'], fit: ['Oversized fit', 'Model is 179 cm and wears size M'] },
+    'acid-wash-denim-jacket':  { name: 'Acid Wash Denim Jacket', price: 330, description: 'A grey acid-wash denim jacket with a boxy cut, pointed collar and two chest pockets. Pairs with the hooded layers.', material: ['100% cotton denim, 11 oz', 'Acid washed'], fit: ['Boxy fit', 'Model is 172 cm and wears size S'] },
+    'court-low-sneaker':       { name: 'Court Low Sneaker', price: 180, sizes: ['40', '41', '42', '43', '44', '45'], soldOut: ['40'], description: 'A low-profile court sneaker with a gum cupsole and a clean leather upper. Built for everyday wear.', material: ['Leather upper', 'Rubber cupsole'], fit: ['True to size', 'Order your usual EU size'], focus: [[50, 55, 1.15], [42, 88, 1.4]] },
+    'gloss-puffer-jacket':     { name: 'Gloss Puffer Jacket', price: 520, description: 'A high-shine quilted puffer with a detachable hood, ribbed horizontal baffles and a storm flap. Warm, light and impossible to miss.', material: ['Recycled nylon shell with a glossy finish', 'Down-alternative fill'], fit: ['Regular fit', 'Model is 182 cm and wears size M'] },
+    'boxy-tee-black':          { name: 'Heavyweight Boxy Tee', price: 90, description: 'A heavyweight jersey tee with a dropped shoulder and a cropped, boxy body. Washed black.', material: ['100% cotton jersey, 280 gsm', 'Garment washed'], fit: ['Boxy fit', 'Model is 185 cm and wears size L'] },
+    'sand-utility-set':        { name: 'Sand Utility Set', price: 300, description: 'A matching zip hoodie and wide trouser in a warm sand cotton. Worn together or split across the wardrobe.', material: ['100% brushed cotton'], fit: ['Relaxed fit', 'Model is 176 cm and wears size M'] },
+    'shearling-aviator-jacket':{ name: 'Shearling Aviator Jacket', price: 560, description: 'A cropped aviator jacket in a dark faux-shearling with a zip front and an oversized collar.', material: ['Suede-effect shell', 'Faux shearling lining'], fit: ['Cropped, oversized fit', 'Model is 170 cm and wears size S'] },
+    'varsity-bomber':          { name: 'Varsity Bomber', price: 390, description: 'A snap-front varsity jacket with contrast sleeves, striped rib trims and an embroidered chest letter.', material: ['Nylon body, nylon sleeves', 'Embroidered patch'], fit: ['Oversized fit', 'Model is 168 cm and wears size S'] },
+    'washed-denim-jorts':      { name: 'Washed Denim Jorts', price: 160, sizes: ['S', 'M', 'L', 'XL'], description: 'Knee-length denim shorts in a stone-washed blue with a wide, baggy leg and a high rise.', material: ['100% cotton denim, 13 oz', 'Stone washed'], fit: ['Baggy fit, knee length', 'Model is 174 cm and wears size M'] },
+    'sherpa-trucker-jacket':   { name: 'Sherpa Trucker Jacket', price: 350, description: 'A cropped trucker silhouette in a soft sherpa fleece with chest pockets and a notch collar.', material: ['Polyester sherpa fleece'], fit: ['Cropped, boxy fit', 'Model is 181 cm and wears size M'] },
+    'tie-dye-crewneck':        { name: 'Tie-Dye Crewneck', price: 150, description: 'A long-sleeve crewneck in a hand-dyed charcoal marble with a collegiate outline graphic on the chest.', material: ['100% cotton jersey', 'Hand dyed — each piece is unique'], fit: ['Relaxed fit', 'Model is 183 cm and wears size L'] },
+    'look-03': { name: 'Look 03', price: 280, description: 'A piece from the new season. Replace this copy with the product description.', material: ['Add material details here'], fit: ['Add fit details here'] },
+    'look-06': { name: 'Look 06', price: 280, description: 'A piece from the new season. Replace this copy with the product description.', material: ['Add material details here'], fit: ['Add fit details here'] },
+    'look-20': { name: 'Look 20', price: 280, description: 'A piece from the new season. Replace this copy with the product description.', material: ['Add material details here'], fit: ['Add fit details here'] },
+    'look-23': { name: 'Look 23', price: 280, description: 'A piece from the new season. Replace this copy with the product description.', material: ['Add material details here'], fit: ['Add fit details here'] }
+  };
+
+  /* ===================================================================
+     LOGIC
+     =================================================================== */
+  const section = document.querySelector('[data-nc-section]');
+  const grid = document.querySelector('[data-nc-grid]');
+  const root = document.querySelector('[data-nq-root]');
+  const tip = document.querySelector('[data-nq-tip]');
+  if (!section || !grid || !root || !tip || !window.gsap) return;
+  if (window.__nqInit) return;
+  window.__nqInit = true;
+
+  const $ = (s) => root.querySelector(s);
+  const el = {
+    bg: $('[data-nq-bg]'), scroll: $('[data-nq-scroll]'), gallery: $('[data-nq-gallery]'), stage: $('[data-nq-stage]'),
+    slides: $('[data-nq-slides]'), controls: $('[data-nq-controls]'), count: $('[data-nq-count]'),
+    prev: $('[data-nq-prev]'), next: $('[data-nq-next]'), panel: $('[data-nq-panel]'), info: $('[data-nq-info]'),
+    name: $('[data-nq-name]'), price: $('[data-nq-price]'), sizes: $('[data-nq-sizes]'), add: $('[data-nq-add]'),
+    acc: $('[data-nq-acc]'), bar: $('[data-nq-bar]'), barRight: $('[data-nq-bar-right]'), logo: $('[data-nq-logo]'),
+    crumb: $('[data-nq-crumb]'), close: $('[data-nq-close]')
+  };
+  const tipName = tip.querySelector('[data-nq-tip-name]'), tipPrice = tip.querySelector('[data-nq-tip-price]');
+  const items = Array.from(grid.querySelectorAll('[data-nc-item]'));
+
+  const reduceMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const fineMq = window.matchMedia('(hover: hover) and (pointer: fine)');
+  const mobileMq = window.matchMedia('(max-width: 767px)');
+  const fmt = (n) => n + ' USD';
+  const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+
+  const listeners = [];
+  const on = (t, e, f, o) => { t.addEventListener(e, f, o); listeners.push(() => t.removeEventListener(e, f, o)); };
+
+  /* ---------------- product lookup (never hard-coded to one product) ---------------- */
+  const productOf = (item) => {
+    const slug = item.dataset.product;
+    const p = CATALOG[slug];
+    if (p) return Object.assign({ slug }, p);
+    const label = (item.querySelector('.nc-sr') || {}).textContent || 'Look';
+    return { slug: slug || label.toLowerCase().replace(/\s+/g, '-'), name: label, price: 0, description: '', material: [], fit: [] };
+  };
+
+  /* ---------------- bag (hooks into the project's cart when one exists) ---------------- */
+  const BAG_KEY = 'north-bag';
+  let bag = [];
+  try { bag = JSON.parse(localStorage.getItem(BAG_KEY)) || []; } catch (e) { bag = []; }
+  const bagCount = () => bag.reduce((n, l) => n + l.qty, 0);
+  const syncBag = () => document.querySelectorAll('[data-nh-bag-count],[data-nq-bag]').forEach((n) => { n.textContent = bagCount(); });
+  function addToBag(line) {
+    if (window.NORTH_CART && typeof window.NORTH_CART.add === 'function') {      // integration point: project cart
+      try { window.NORTH_CART.add(line); } catch (e) { console.warn('[NØRTH] NORTH_CART.add failed', e); }
+    }
+    const ex = bag.find((l) => l.id === line.id && l.size === line.size);
+    if (ex) ex.qty += 1; else bag.push(Object.assign({ qty: 1 }, line));
+    try { localStorage.setItem(BAG_KEY, JSON.stringify(bag)); } catch (e) {}
+    syncBag();
+    window.dispatchEvent(new CustomEvent('north:bag:add', { detail: line }));
+  }
+  syncBag();
+
+  /* ---------------- card labelling (progressive: HTML still works without JS) ---------------- */
+  items.forEach((item) => {
+    const p = productOf(item), a = item.querySelector('.nc-item__link'), sr = item.querySelector('.nc-sr');
+    if (sr) sr.textContent = p.name;
+    if (a) {
+      a.setAttribute('href', '#' + p.slug);
+      a.setAttribute('aria-label', p.name + (p.price ? ', ' + fmt(p.price) : ''));
+      a.setAttribute('aria-haspopup', 'dialog');
+    }
+  });
+  section.classList.add('nq-ready');
+
+  /* ===================================================================
+     1 · HOVER — slight tilt + scale on the image, label follows the cursor
+     =================================================================== */
+  const tipX = gsap.quickTo(tip, 'x', { duration: 0.55, ease: 'power3' });
+  const tipY = gsap.quickTo(tip, 'y', { duration: 0.55, ease: 'power3' });
+  let hov = null, tipShown = false, tipW = 160, tipH = 44, state = 'closed';
+
+  function placeTip(cx, cy, snap) {
+    let x = cx + 22, y = cy + 20;
+    if (x + tipW + 14 > innerWidth) x = cx - tipW - 22;
+    if (y + tipH + 14 > innerHeight) y = cy - tipH - 20;
+    if (snap) gsap.set(tip, { x, y }); else { tipX(x); tipY(y); }
+  }
+  function showTip(item, cx, cy) {
+    const p = productOf(item);
+    tipName.textContent = p.name; tipPrice.textContent = p.price ? fmt(p.price) : '';
+    tipW = tip.offsetWidth; tipH = tip.offsetHeight;
+    placeTip(cx, cy, !tipShown);
+    if (!tipShown) {
+      tipShown = true;
+      gsap.fromTo(tip, { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power2.out', overwrite: true });
+      if (!reduceMq.matches) gsap.fromTo([tipName, tipPrice], { y: 7, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, ease: 'power3.out', stagger: 0.05, overwrite: true });
+    } else if (!reduceMq.matches) {                    // moving card → card: text re-enters
+      gsap.fromTo([tipName, tipPrice], { y: 6, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out', stagger: 0.04, overwrite: true });
+    }
+  }
+  function hideTip() {
+    if (!tipShown) return;
+    tipShown = false;
+    gsap.to(tip, { opacity: 0, duration: 0.25, ease: 'power1.in', overwrite: true });
+  }
+  function tilt(item, e) {
+    if (reduceMq.matches) return;
+    const r = item.querySelector('.nc-item__media').getBoundingClientRect();
+    const px = clamp((e.clientX - r.left) / r.width, 0, 1);
+    item.style.setProperty('--nq-r', ((px - 0.5) * 3.2).toFixed(2) + 'deg');
+  }
+  function enter(item, e) {
+    hov = item;
+    item.classList.add('nq-hover');
+    if (!reduceMq.matches) item.style.setProperty('--nq-s', '1.045');
+    tilt(item, e);
+    showTip(item, e.clientX, e.clientY);
+  }
+  function leave(item) {
+    item.classList.remove('nq-hover');
+    item.style.setProperty('--nq-r', '0deg'); item.style.setProperty('--nq-s', '1');
+    if (hov === item) { hov = null; hideTip(); }
+  }
+  on(grid, 'pointerover', (e) => {
+    if (state !== 'closed' || e.pointerType === 'touch' || !fineMq.matches) return;
+    const it = e.target.closest('[data-nc-item]');
+    if (!it || it === hov) return;
+    if (hov) leave(hov);
+    enter(it, e);
+  });
+  on(grid, 'pointerout', (e) => {
+    const it = e.target.closest('[data-nc-item]');
+    if (!it || (e.relatedTarget && it.contains(e.relatedTarget))) return;
+    leave(it);
+  });
+  on(grid, 'pointermove', (e) => {
+    if (!hov || e.pointerType === 'touch') return;
+    tilt(hov, e); placeTip(e.clientX, e.clientY, false);
+  });
+  on(grid, 'focusin', (e) => {                          // keyboard users get the same label
+    const it = e.target.closest('[data-nc-item]');
+    if (!it || !e.target.matches(':focus-visible') || state !== 'closed') return;
+    const r = it.querySelector('.nc-item__media').getBoundingClientRect();
+    showTip(it, r.left + r.width * 0.55, r.top + r.height * 0.5);
+  });
+  on(grid, 'focusout', () => { if (!hov) hideTip(); });
+  on(window, 'blur', () => { if (hov) leave(hov); });
+
+  /* ===================================================================
+     2 · QUICK VIEW
+     =================================================================== */
+  let active = null, fly = null, tlMain = null, slides = [], idx = 0, mobile = false, selSize = null, pendingClose = false, addTimer = 0;
+
+  function buildSlides(p, src) {
+    el.slides.textContent = '';
+    const list = [{ src, mode: 'main' }];
+    const extra = p.gallery
+      ? p.gallery.map((g) => (typeof g === 'string' ? { src: g, mode: 'main' } : g))
+      : (p.focus || DEFAULTS.focus).map((f) => ({ src, mode: 'detail', fx: f[0], fy: f[1], z: f[2] }));
+    list.push(...extra);
+    slides = list.map((g, i) => {
+      const fig = document.createElement('figure');
+      fig.className = 'nq-slide ' + (g.mode === 'detail' ? 'is-detail' : 'is-main');
+      fig.setAttribute('role', 'group'); fig.setAttribute('aria-roledescription', 'slide');
+      fig.setAttribute('aria-label', (i + 1) + ' of ' + list.length);
+      if (g.mode === 'detail') { fig.style.setProperty('--fx', g.fx + '%'); fig.style.setProperty('--fy', g.fy + '%'); fig.style.setProperty('--z', g.z || 1.3); }
+      const img = document.createElement('img');
+      img.src = g.src; img.alt = p.name + (i ? ' — detail ' + i : ''); img.draggable = false; img.decoding = 'async';
+      fig.appendChild(img); el.slides.appendChild(fig);
+      return fig;
+    });
+    idx = 0;
+    el.slides.scrollLeft = 0;
+    const s0 = slides[0];
+    s0.style.transition = 'none'; s0.classList.add('is-active'); void s0.offsetWidth; s0.style.transition = '';
+    updateCount();
+  }
+  function updateCount() {
+    const n = slides.length;
+    el.count.textContent = String(idx + 1).padStart(2, '0') + ' / ' + String(n).padStart(2, '0');
+    el.prev.disabled = idx === 0; el.next.disabled = idx === n - 1;
+    el.controls.hidden = n < 2;
+  }
+  function go(i) {
+    i = clamp(i, 0, slides.length - 1);
+    if (i === idx) return;
+    if (mobile) el.slides.scrollTo({ left: i * el.slides.clientWidth, behavior: reduceMq.matches ? 'auto' : 'smooth' });
+    else { slides[idx].classList.remove('is-active'); slides[i].classList.add('is-active'); }
+    idx = i; updateCount();
+  }
+  on(el.prev, 'click', () => go(idx - 1));
+  on(el.next, 'click', () => go(idx + 1));
+  on(el.slides, 'scroll', () => {
+    if (!mobile) return;
+    const i = Math.round(el.slides.scrollLeft / Math.max(1, el.slides.clientWidth));
+    if (i !== idx && i >= 0 && i < slides.length) { idx = i; updateCount(); }
+  }, { passive: true });
+  let sx = 0, sy = 0;                                   // touch swipe for tablet (stacked slides)
+  on(el.slides, 'touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  on(el.slides, 'touchend', (e) => {
+    if (mobile) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) go(idx + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+
+  function lines(v) { return Array.isArray(v) ? v : v ? [v] : []; }
+  function buildInfo(p) {
+    el.name.textContent = p.name;
+    el.price.textContent = p.price ? fmt(p.price) : '';
+    el.crumb.textContent = p.name;
+    root.setAttribute('aria-label', p.name);
+
+    /* sizes */
+    selSize = null;
+    el.sizes.textContent = '';
+    (p.sizes || DEFAULTS.sizes).forEach((s) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'nq-size'; b.textContent = s;
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false');
+      if ((p.soldOut || []).includes(s)) { b.disabled = true; b.setAttribute('aria-label', s + ', sold out'); }
+      el.sizes.appendChild(b);
+    });
+    el.add.textContent = 'Add to bag';
+
+    /* accordion: I. Description  II. Material  III. Fit  IV. Shipping & Returns */
+    el.acc.textContent = '';
+    const secs = [['I.', 'Description', lines(p.description)], ['II.', 'Material', lines(p.material)], ['III.', 'Fit', lines(p.fit)], ['IV.', 'Shipping & Returns', lines(p.shipping || DEFAULTS.shipping)]];
+    secs.forEach(([no, title, body], i) => {
+      const item = document.createElement('div');
+      item.className = 'nq-acc__item' + (i === 0 ? ' is-open' : '');
+      const id = 'nq-acc-' + i;
+      const content = body.length > 1 || i > 0
+        ? '<ul>' + body.map((l) => '<li></li>').join('') + '</ul>'
+        : '<p></p>';
+      item.innerHTML =
+        '<h3 class="nq-acc__h"><button type="button" class="nq-acc__btn" aria-expanded="' + (i === 0) + '" aria-controls="' + id + '"><span class="nq-acc__no"></span><span class="nq-acc__t"></span></button></h3>' +
+        '<div class="nq-acc__panel" id="' + id + '" role="region"><div class="nq-acc__inner">' + content + '</div></div>';
+      item.querySelector('.nq-acc__no').textContent = no;
+      item.querySelector('.nq-acc__t').textContent = title;
+      const nodes = item.querySelectorAll('li, p');
+      body.forEach((l, k) => { if (nodes[k]) nodes[k].textContent = l; });
+      el.acc.appendChild(item);
+    });
+  }
+  on(el.sizes, 'click', (e) => {
+    const b = e.target.closest('.nq-size');
+    if (!b || b.disabled) return;
+    selSize = b.textContent;
+    el.sizes.querySelectorAll('.nq-size').forEach((n) => n.setAttribute('aria-checked', String(n === b)));
+    if (el.add.dataset.msg) { clearTimeout(addTimer); resetAdd(); }
+  });
+  on(el.sizes, 'keydown', (e) => {                      // radio-group arrows
+    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    const bs = Array.from(el.sizes.querySelectorAll('.nq-size:not([disabled])'));
+    const i = bs.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const n = bs[clamp(i + (e.key === 'ArrowRight' ? 1 : -1), 0, bs.length - 1)];
+    n.focus(); n.click();
+  });
+  on(el.acc, 'click', (e) => {
+    const btn = e.target.closest('.nq-acc__btn');
+    if (!btn) return;
+    const item = btn.closest('.nq-acc__item'), willOpen = !item.classList.contains('is-open');
+    el.acc.querySelectorAll('.nq-acc__item').forEach((n) => {
+      const o = n === item ? willOpen : false;
+      n.classList.toggle('is-open', o);
+      n.querySelector('.nq-acc__btn').setAttribute('aria-expanded', String(o));
+    });
+  });
+  function resetAdd() { el.add.textContent = 'Add to bag'; delete el.add.dataset.msg; }
+  on(el.add, 'click', () => {
+    if (!active) return;
+    const needs = (active.p.sizes || DEFAULTS.sizes).length > 0;
+    if (needs && !selSize) {                            // ask for a size
+      el.add.textContent = 'Select a size'; el.add.dataset.msg = '1';
+      if (!reduceMq.matches) gsap.fromTo(el.sizes, { x: -7 }, { x: 0, duration: 0.7, ease: 'elastic.out(1, .35)', overwrite: true });
+      clearTimeout(addTimer); addTimer = setTimeout(resetAdd, 1800);
+      return;
+    }
+    addToBag({ id: active.p.slug, name: active.p.name, price: active.p.price, size: selSize, image: active.src });
+    el.add.textContent = 'Added — Bag (' + bagCount() + ')'; el.add.dataset.msg = '1';
+    clearTimeout(addTimer); addTimer = setTimeout(resetAdd, 2000);
+  });
+
+  /* ---------------- scroll lock (events, not overflow → no scrollbar jump / layout shift) ---------------- */
+  let lockOffs = [], lockY = 0;
+  const scrollableFrom = (t, horizontal) => {
+    for (let n = t; n && n !== document.documentElement; n = n.parentElement) {
+      if (!(n instanceof Element)) continue;
+      const cs = getComputedStyle(n);
+      if (/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1) return true;
+      if (horizontal && /(auto|scroll)/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 1) return true;
+      if (n === root) break;
+    }
+    return false;
+  };
+  const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Spacebar']);
+  function lock() {
+    lockY = window.scrollY;
+    const lo = (t, e, f, o) => { t.addEventListener(e, f, o); lockOffs.push(() => t.removeEventListener(e, f, o)); };
+    lo(window, 'wheel', (e) => { e.stopImmediatePropagation(); if (!root.contains(e.target) || !scrollableFrom(e.target, false)) e.preventDefault(); }, { passive: false, capture: true });
+    lo(window, 'touchmove', (e) => { if (!root.contains(e.target) || !scrollableFrom(e.target, true)) { if (e.cancelable) e.preventDefault(); } }, { passive: false, capture: true });
+    lo(window, 'keydown', (e) => { if (SCROLL_KEYS.has(e.key) && !(root.contains(e.target) && scrollableFrom(e.target, false) && e.target.tagName !== 'BUTTON')) e.preventDefault(); }, { capture: true });
+    lo(window, 'scroll', () => { if (Math.abs(window.scrollY - lockY) > 1) window.scrollTo(0, lockY); }, { passive: true });
+  }
+  function unlock() { lockOffs.forEach((o) => o()); lockOffs = []; }
+  const setInert = (v) => document.querySelectorAll('.nh-root, .nc-root, .nf-root').forEach((n) => { n.inert = v; });
+
+  /* ---------------- the opening / closing choreography ---------------- */
+  function makeFly(src, r) {
+    const f = document.createElement('img');
+    f.className = 'nq-fly'; f.src = src; f.alt = ''; f.setAttribute('aria-hidden', 'true');
+    Object.assign(f.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', objectFit: 'contain', zIndex: '4', pointerEvents: 'none' });
+    root.appendChild(f);
+    return f;
+  }
+  const infoEls = () => Array.from(el.info.querySelectorAll('[data-nq-name],[data-nq-price],[data-nq-sizes],[data-nq-add],.nq-acc__item'));
+  const clearAll = () => gsap.set([el.bg, el.panel, el.barRight, el.logo, el.slides, el.controls, el.scroll, ...infoEls()], { clearProps: 'all' });
+
+  function open(item) {
+    if (state !== 'closed') return;
+    const img = item.querySelector('img');
+    const src = img && (img.currentSrc || img.src);
+    if (!src) return;                                   // placeholder / image not loaded
+    state = 'opening'; pendingClose = false;
+    if (hov) leave(hov); hideTip();
+    mobile = mobileMq.matches;
+    const p = productOf(item);
+    active = { item, p, img, src, link: item.querySelector('.nc-item__link') };
+    buildSlides(p, src); buildInfo(p);
+    lock(); setInert(true);
+    root.classList.add('is-open'); root.setAttribute('aria-hidden', 'false');
+    el.panel.scrollTop = 0; el.scroll.scrollTop = 0;
+
+    const from = img.getBoundingClientRect();
+    const to = el.stage.getBoundingClientRect();
+    const reduce = reduceMq.matches;
+    const kids = infoEls();
+
+    if (reduce) {
+      gsap.fromTo(root, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'none', onComplete: () => { gsap.set(root, { clearProps: 'opacity' }); done(); } });
+      item.classList.add('nq-lifted');
+      return;
+    }
+
+    item.classList.add('nq-lifted');
+    fly = makeFly(src, from);
+    gsap.set(el.bg, { opacity: 0 });
+    gsap.set([el.slides, el.controls], { autoAlpha: 0 });
+    gsap.set(el.logo, { opacity: 0 });
+    gsap.set(kids, { y: 22, opacity: 0 });
+    if (mobile) gsap.set([el.panel], { y: 40, opacity: 0 }); else gsap.set([el.panel, el.barRight], { xPercent: 100 });
+    if (mobile) gsap.set(el.barRight, { opacity: 0 });
+
+    tlMain = gsap.timeline({ onComplete: done });
+    tlMain.to(el.bg, { opacity: 1, duration: 0.6, ease: 'power2.out' }, 0)
+      .to(fly, { left: to.left, top: to.top, width: to.width, height: to.height, duration: 1.05, ease: 'power4.inOut' }, 0.02)
+      .to(el.logo, { opacity: 1, duration: 0.6, ease: 'power1.out' }, 0.55);
+    if (mobile) tlMain.to(el.panel, { y: 0, opacity: 1, duration: 0.9, ease: 'power3.out' }, 0.45).to(el.barRight, { opacity: 1, duration: 0.5 }, 0.6);
+    else tlMain.to([el.panel, el.barRight], { xPercent: 0, duration: 1.05, ease: 'power4.out' }, 0.28);
+    tlMain.to(kids, { y: 0, opacity: 1, duration: 0.85, ease: 'power3.out', stagger: 0.06 }, 0.7)
+      .add(() => { gsap.set(el.slides, { autoAlpha: 1 }); if (fly) { fly.remove(); fly = null; } }, 1.07)
+      .to(el.controls, { autoAlpha: 1, duration: 0.5, ease: 'power1.out' }, 1.0);
+
+    function done() {
+      clearAll(); gsap.set(el.panel, { clearProps: 'all' });
+      state = 'open';
+      el.close.focus({ preventScroll: true });
+      if (pendingClose) close();
+    }
+  }
+
+  function close() {
+    if (state === 'opening') { pendingClose = true; return; }
+    if (state !== 'open') return;
+    state = 'closing';
+    const st = el.scroll.scrollTop;
+    if (mobile && st > 4 && !reduceMq.matches) {         // bring the gallery back into view first
+      gsap.to(el.scroll, { scrollTop: 0, duration: clamp(st / 1600, 0.2, 0.55), ease: 'power2.inOut', onComplete: run });
+    } else { el.scroll.scrollTop = 0; run(); }
+
+    function run() {
+      const item = active.item;
+      if (idx !== 0) { if (mobile) el.slides.scrollLeft = 0; else { slides[idx].classList.remove('is-active'); slides[0].classList.add('is-active'); } idx = 0; }
+      const reduce = reduceMq.matches;
+      if (reduce) {
+        gsap.to(root, { opacity: 0, duration: 0.25, ease: 'none', onComplete: finish });
+        return;
+      }
+      const from = el.stage.getBoundingClientRect();
+      const to = active.img.getBoundingClientRect();
+      fly = makeFly(active.src, from);
+      gsap.set([el.slides, el.controls], { autoAlpha: 0 });
+      const kids = infoEls();
+      tlMain = gsap.timeline({ onComplete: finish });
+      tlMain.to(kids, { y: -10, opacity: 0, duration: 0.3, ease: 'power2.in', stagger: { each: 0.025, from: 'end' } }, 0)
+        .to(el.logo, { opacity: 0, duration: 0.3 }, 0);
+      if (mobile) tlMain.to(el.panel, { y: 30, opacity: 0, duration: 0.45, ease: 'power2.in' }, 0).to(el.barRight, { opacity: 0, duration: 0.3 }, 0);
+      else tlMain.to([el.panel, el.barRight], { xPercent: 100, duration: 0.85, ease: 'power3.inOut' }, 0.05);
+      tlMain.to(fly, { left: to.left, top: to.top, width: to.width, height: to.height, duration: 0.95, ease: 'power4.inOut' }, 0.12)
+        .to(el.bg, { opacity: 0, duration: 0.5, ease: 'power2.inOut' }, 0.55);
+    }
+
+    function finish() {
+      const item = active.item;
+      item.classList.remove('nq-lifted');               // grid image is back exactly where the flying copy landed
+      if (fly) { fly.remove(); fly = null; }
+      root.classList.remove('is-open'); root.setAttribute('aria-hidden', 'true');
+      clearAll(); gsap.set(root, { clearProps: 'opacity' });
+      unlock(); setInert(false);
+      state = 'closed'; clearTimeout(addTimer);
+      el.slides.textContent = ''; slides = [];
+      if (active.link) active.link.focus({ preventScroll: true });
+      active = null;
+    }
+  }
+
+  /* ---------------- wiring ---------------- */
+  on(grid, 'click', (e) => {
+    const a = e.target.closest('.nc-item__link');
+    if (!a) return;
+    e.preventDefault();
+    open(a.closest('[data-nc-item]'));
+  });
+  on(el.close, 'click', close);
+  on(el.logo, 'click', (e) => { e.preventDefault(); close(); });
+  on(document, 'keydown', (e) => {
+    if (state === 'closed') return;
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'ArrowRight' && !el.sizes.contains(e.target)) { go(idx + 1); return; }
+    if (e.key === 'ArrowLeft' && !el.sizes.contains(e.target)) { go(idx - 1); return; }
+    if (e.key === 'Tab') {                              // keep focus inside the dialog
+      const f = Array.from(root.querySelectorAll('button:not([disabled]), a[href]')).filter((n) => n.offsetParent !== null);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      else if (!root.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    }
+  }, true);
+  on(window, 'resize', () => { if (state === 'open') { const m = mobileMq.matches; if (m !== mobile) { mobile = m; go(0); } } });
+
+  function destroy() {
+    listeners.forEach((o) => o()); listeners.length = 0; unlock();
+    if (tlMain) tlMain.kill();
+    section.classList.remove('nq-ready'); window.__nqInit = false;
   }
   window.addEventListener('pagehide', destroy, { once: true });
 })();
